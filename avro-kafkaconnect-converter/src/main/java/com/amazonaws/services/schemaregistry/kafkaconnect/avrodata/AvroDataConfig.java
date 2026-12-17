@@ -37,6 +37,11 @@ public class AvroDataConfig extends AbstractConfig {
             "Toggle for enabling/disabling connect converter to add its meta data to the output schema "
                     + "or not";
 
+    public static final String IGNORE_DEFAULT_FOR_NULLABLES_CONFIG = "ignore.default.for.nullables";
+    public static final boolean IGNORE_DEFAULT_FOR_NULLABLES_DEFAULT = false;
+    public static final String IGNORE_DEFAULT_FOR_NULLABLES_DOC =
+            "Write null for null or unset optional Connect fields instead of using their schema defaults.";
+
     public static final String SCHEMAS_CACHE_SIZE_CONFIG = "schemas.cache.config";
     public static final int SCHEMAS_CACHE_SIZE_DEFAULT = 1000;
     public static final String SCHEMAS_CACHE_SIZE_DOC =
@@ -51,6 +56,8 @@ public class AvroDataConfig extends AbstractConfig {
                         ENHANCED_AVRO_SCHEMA_SUPPORT_DOC)
                 .define(CONNECT_META_DATA_CONFIG, ConfigDef.Type.BOOLEAN, CONNECT_META_DATA_DEFAULT,
                         ConfigDef.Importance.LOW, CONNECT_META_DATA_DOC)
+                .define(IGNORE_DEFAULT_FOR_NULLABLES_CONFIG, ConfigDef.Type.BOOLEAN, IGNORE_DEFAULT_FOR_NULLABLES_DEFAULT,
+                        ConfigDef.Importance.MEDIUM, IGNORE_DEFAULT_FOR_NULLABLES_DOC)
                 .define(SCHEMAS_CACHE_SIZE_CONFIG, ConfigDef.Type.INT, SCHEMAS_CACHE_SIZE_DEFAULT,
                         ConfigDef.Importance.LOW, SCHEMAS_CACHE_SIZE_DOC);
     }
@@ -65,6 +72,10 @@ public class AvroDataConfig extends AbstractConfig {
 
     public boolean isConnectMetaData() {
         return this.getBoolean(CONNECT_META_DATA_CONFIG);
+    }
+
+    public boolean shouldIgnoreDefaultForNullables() {
+        return this.getBoolean(IGNORE_DEFAULT_FOR_NULLABLES_CONFIG);
     }
 
     public int getSchemasCacheSize() {

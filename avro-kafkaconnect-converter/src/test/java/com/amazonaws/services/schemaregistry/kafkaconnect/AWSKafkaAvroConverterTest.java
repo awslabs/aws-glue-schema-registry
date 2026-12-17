@@ -26,6 +26,7 @@ import com.amazonaws.services.schemaregistry.serializers.GlueSchemaRegistrySeria
 import com.amazonaws.services.schemaregistry.serializers.avro.AWSKafkaAvroSerializer;
 import com.amazonaws.services.schemaregistry.utils.AWSSchemaRegistryConstants;
 import com.amazonaws.services.schemaregistry.utils.AvroRecordType;
+import org.apache.avro.generic.GenericRecord;
 import org.apache.kafka.connect.data.Schema;
 import org.apache.kafka.connect.data.SchemaAndValue;
 import org.apache.kafka.connect.data.SchemaBuilder;
@@ -34,6 +35,9 @@ import org.apache.kafka.connect.errors.DataException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -117,6 +121,67 @@ public class AWSKafkaAvroConverterTest {
         SchemaAndValue structRecord = converter.toConnectData(testTopic, serializedData);
 
         assertEquals(expected, structRecord.value());
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"null, 7", "false, 7", "true, null"}, nullValues = "null")
+    void testConverter_fromConnectData_optionalFieldWithDefault(String setting, Integer expected) {
+        if (setting != null) {
+            configs.put("ignore.default.for.nullables", setting);
+        }
+        Schema schema = SchemaBuilder.struct()
+                .field("c", SchemaBuilder.int32().optional().defaultValue(7).build())
+                .build();
+
+        GenericRecord record = convertStruct(new Struct(schema).put("c", null));
+
+        assertEquals(expected, record.get("c"));
+        assertEquals(7, record.getSchema().getField("c").defaultVal());
+    }
+
+    @Test
+    void testConverter_fromConnectData_ignoreDefaultsOnlyForOptionalFieldsInNestedStruct() {
+        configs.put("ignore.default.for.nullables", true);
+        Schema optional = SchemaBuilder.int32().optional().defaultValue(7).build();
+        Schema childSchema = SchemaBuilder.struct().name("Child")
+                .field("unset", optional)
+                .field("provided", optional)
+                .field("required", SchemaBuilder.int32().defaultValue(9).build())
+                .build();
+        Schema schema = SchemaBuilder.struct().field("child", childSchema).build();
+        Struct child = new Struct(childSchema).put("provided", 0);
+
+        GenericRecord record = convertStruct(new Struct(schema).put("child", child));
+        GenericRecord nested = (GenericRecord) record.get("child");
+
+        assertNull(nested.get("unset"));
+        assertEquals(0, nested.get("provided"));
+        assertEquals(9, nested.get("required"));
+    }
+
+    @Test
+    void testConverter_fromConnectData_ignoresDefaultOfUnsetUnionMember() {
+        configs.put("ignore.default.for.nullables", true);
+        Schema union = SchemaBuilder.struct().name(AvroData.AVRO_TYPE_UNION)
+                .field("int", SchemaBuilder.int32().optional().defaultValue(7).build())
+                .field("string", Schema.OPTIONAL_STRING_SCHEMA)
+                .build();
+        Schema schema = SchemaBuilder.struct().field("value", union).build();
+        Struct value = new Struct(union).put("string", "selected");
+
+        GenericRecord record = convertStruct(new Struct(schema).put("value", value));
+
+        assertEquals("selected", record.get("value"));
+    }
+
+    private GenericRecord convertStruct(Struct value) {
+        converter = new AWSKafkaAvroConverter(awsKafkaAvroSerializer, awsKafkaAvroDeserializer, avroData);
+        converter.configure(configs, false);
+        converter.fromConnectData(testTopic, value.schema(), value);
+
+        ArgumentCaptor<GenericRecord> record = ArgumentCaptor.forClass(GenericRecord.class);
+        verify(awsKafkaAvroSerializer).serialize(eq(testTopic), record.capture());
+        return record.getValue();
     }
 
     /**

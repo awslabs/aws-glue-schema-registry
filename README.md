@@ -539,6 +539,14 @@ As Glue Schema Registry is a fully managed service by AWS, there is no notion of
     value.converter.registry.name=my-registry
 ```
 
+By default, the Avro converter uses the field's schema default, if present, when an optional Connect
+field is null or unset. To write `null` in both cases, set `value.converter.ignore.default.for.nullables=true`
+for values or `key.converter.ignore.default.for.nullables=true` for keys. This leaves required fields
+and the defaults in the Avro schema unchanged.
+
+When reading a Connect `Struct`, use `getWithoutDefault("fieldName")` to see the raw value.
+`get("fieldName")` still applies the schema default.
+
 * Add command below to *Launch mode* section under *kafka-run-class.sh*
 
 ``` 
