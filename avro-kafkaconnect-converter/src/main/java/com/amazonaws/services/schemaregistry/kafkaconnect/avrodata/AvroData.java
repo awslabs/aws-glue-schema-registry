@@ -312,6 +312,7 @@ public class AvroData {
     private Cache<AvroSchema, Schema> toConnectSchemaCache;
     private boolean connectMetaData;
     private boolean enhancedSchemaSupport;
+    private final boolean ignoreDefaultForNullables;
 
     public AvroData(int cacheSize) {
         this(new AvroDataConfig.Builder()
@@ -328,6 +329,7 @@ public class AvroData {
                         avroDataConfig.getSchemasCacheSize()));
         this.connectMetaData = avroDataConfig.isConnectMetaData();
         this.enhancedSchemaSupport = avroDataConfig.isEnhancedAvroSchemaSupport();
+        this.ignoreDefaultForNullables = avroDataConfig.shouldIgnoreDefaultForNullables();
     }
 
     /**
@@ -339,7 +341,7 @@ public class AvroData {
     }
 
     protected Object fromConnectData(Schema schema, org.apache.avro.Schema avroSchema, Object value) {
-        return fromConnectData(schema, avroSchema, value, true, false, enhancedSchemaSupport);
+        return fromConnectData(schema, avroSchema, value, true, false);
     }
 
     /**
@@ -359,10 +361,10 @@ public class AvroData {
      *                                       null
      * @return the converted data
      */
-    private static Object fromConnectData(
+    private Object fromConnectData(
             Schema schema, org.apache.avro.Schema avroSchema,
             Object logicalValue, boolean requireContainer,
-            boolean requireSchemalessContainerNull, boolean enhancedSchemaSupport
+            boolean requireSchemalessContainerNull
     ) {
         Schema.Type schemaType = schema != null
                 ? schema.type()
@@ -490,8 +492,7 @@ public class AvroData {
                                         elementAvroSchema,
                                         val,
                                         false,
-                                        true,
-                                        enhancedSchemaSupport
+                                        true
                                 )
                         );
                     }
@@ -513,7 +514,7 @@ public class AvroData {
                             // Key is a String, no conversion needed
                             Object convertedValue = fromConnectData(schema.valueSchema(),
                                     underlyingAvroSchema.getValueType(),
-                                    entry.getValue(), false, true, enhancedSchemaSupport
+                                    entry.getValue(), false, true
                             );
                             converted.put((String) entry.getKey(), convertedValue);
                         }
@@ -529,11 +530,9 @@ public class AvroData {
                         org.apache.avro.Schema avroValueSchema = elementSchema.getField(VALUE_FIELD).schema();
                         for (Map.Entry<Object, Object> entry : map.entrySet()) {
                             Object keyConverted = fromConnectData(schema != null ? schema.keySchema() : null,
-                                    avroKeySchema, entry.getKey(), false, true,
-                                    enhancedSchemaSupport);
+                                    avroKeySchema, entry.getKey(), false, true);
                             Object valueConverted = fromConnectData(schema != null ? schema.valueSchema() : null,
-                                    avroValueSchema, entry.getValue(), false,
-                                    true, enhancedSchemaSupport);
+                                    avroValueSchema, entry.getValue(), false, true);
                             converted.add(
                                     new GenericRecordBuilder(elementSchema)
                                             .set(KEY_FIELD, keyConverted)
@@ -556,19 +555,18 @@ public class AvroData {
                     // one of the union types.
                     if (AVRO_TYPE_UNION.equals(schema.name())) {
                         for (Field field : schema.fields()) {
-                            Object object = struct.get(field);
+                            Object object = getFieldValue(struct, field);
                             if (object != null) {
                                 return fromConnectData(
                                         field.schema(),
                                         avroSchema,
                                         object,
                                         false,
-                                        true,
-                                        enhancedSchemaSupport
+                                        true
                                 );
                             }
                         }
-                        return fromConnectData(schema, avroSchema, null, false, true, enhancedSchemaSupport);
+                        return fromConnectData(schema, avroSchema, null, false, true);
                     } else {
                         org.apache.avro.Schema underlyingAvroSchema = avroSchemaForUnderlyingTypeIfOptional(
                                 schema, avroSchema);
@@ -578,8 +576,8 @@ public class AvroData {
                             org.apache.avro.Schema fieldAvroSchema = theField.schema();
                             convertedBuilder.set(
                                     field.name(),
-                                    fromConnectData(field.schema(), fieldAvroSchema, struct.get(field), false,
-                                            true, enhancedSchemaSupport)
+                                    fromConnectData(field.schema(), fieldAvroSchema, getFieldValue(struct, field),
+                                            false, true)
                             );
                         }
                         return convertedBuilder.build();
@@ -592,6 +590,12 @@ public class AvroData {
         } catch (ClassCastException e) {
             throw new DataException("Invalid type for " + schema.type() + ": " + value.getClass());
         }
+    }
+
+    private Object getFieldValue(Struct struct, Field field) {
+        return ignoreDefaultForNullables && field.schema().isOptional()
+                ? struct.getWithoutDefault(field.name())
+                : struct.get(field);
     }
 
     /**
