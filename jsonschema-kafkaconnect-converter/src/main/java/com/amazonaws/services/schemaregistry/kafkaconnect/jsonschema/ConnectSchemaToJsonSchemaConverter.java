@@ -21,7 +21,6 @@ import com.amazonaws.services.schemaregistry.kafkaconnect.jsonschema.typeconvert
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections.MapUtils;
 import org.apache.kafka.common.cache.Cache;
 import org.apache.kafka.common.cache.LRUCache;
 import org.apache.kafka.common.cache.SynchronizedCache;
@@ -154,7 +153,7 @@ public class ConnectSchemaToJsonSchemaConverter {
         addNonEmptyProperties(unprocessedProperties, JsonSchemaConverterConstants.CONNECT_NAME_PROP, schema.name());
 
         Map<String, String> params = parametersFromConnect(schema.parameters());
-        if (!MapUtils.isEmpty(params)) {
+        if (params != null && !params.isEmpty()) {
             unprocessedProperties.put(JsonSchemaConverterConstants.CONNECT_PARAMETERS_PROP, params);
         }
 

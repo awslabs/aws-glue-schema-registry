@@ -81,50 +81,50 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <glue.schema.registry.groupId>software.amazon.glue</glue.schema.registry.groupId>
-        <aws.sdk.v2.version>2.32.25</aws.sdk.v2.version>
-        <!-- Netty arrives transitively via awssdk netty-nio-client and zookeeper. Pinned ahead of
-             those to remediate CVE-2026-33870; drop this once the AWS SDK ships 4.1.132.Final+. -->
-        <netty.version>4.1.138.Final</netty.version>
+        <aws.sdk.v2.version>2.61.9</aws.sdk.v2.version>
+        <!-- Netty only reaches the examples and integration tests (Kinesis clients, zookeeper). The published
+             modules exclude it, see the glue and sts entries below. -->
+        <netty.version>4.1.142.Final</netty.version>
         <kafka.scala.version>2.13</kafka.scala.version>
         <kafka.version>3.9.2</kafka.version>
-        <avro.version>1.11.4</avro.version>
+        <avro.version>1.11.5</avro.version>
         <mbknor.jsonschema.converter.version>1.0.39</mbknor.jsonschema.converter.version>
         <!-- scala-library arrives transitively via mbknor-jackson-jsonschema, which pins 2.13.1. Pinned ahead
              of it to remediate CVE-2022-36944; 2.13.x releases are binary compatible. -->
         <scala.library.version>2.13.18</scala.library.version>
-        <everit.json.schema.version>1.14.5</everit.json.schema.version>
-        <classgraph.version>4.8.120</classgraph.version>
-        <commons.lang.version>3.8.1</commons.lang.version>
+        <everit.json.schema.version>1.14.8</everit.json.schema.version>
+        <classgraph.version>4.8.202</classgraph.version>
+        <commons.lang.version>3.22.0</commons.lang.version>
         <jackson.version>2.22.4</jackson.version>
         <!-- Protobuf -->
         <proto-plugin.version>0.6.1</proto-plugin.version>
-	<protobuf.version>3.25.5</protobuf.version>
+	<protobuf.version>3.25.9</protobuf.version>
 	<kotlin.version>2.3.20</kotlin.version>
         <square-wireschema.version>7.0.1</square-wireschema.version>
-        <apicurio-registry.version>2.1.3.Final</apicurio-registry.version>
-        <slf4j.version>1.7.30</slf4j.version>
-        <log4j.version>2.17.1</log4j.version>
-        <jupiter.version>5.6.3</jupiter.version>
-        <mockito.version>3.3.3</mockito.version>
-        <lombok.version>1.18.30</lombok.version>
-        <mockito.version>3.6.28</mockito.version>
-        <lombok.utils.version>1.18.12</lombok.utils.version>
+        <google.common.protos.version>2.59.2</google.common.protos.version>
+        <json.version>20261213</json.version>
+        <snappy.version>1.1.10.13</snappy.version>
+        <zookeeper.version>3.8.8</zookeeper.version>
+        <commons.io.version>2.22.0</commons.io.version>
+        <slf4j.version>1.7.36</slf4j.version>
+        <log4j.version>2.25.6</log4j.version>
+        <jupiter.version>5.14.5</jupiter.version>
+        <lombok.version>1.18.48</lombok.version>
+        <mockito.version>4.11.0</mockito.version>
         <hamcrest.version>1.1</hamcrest.version>
         <!--  LATEST KCL Does not work with LocalStack yet, remove once new version works -->
         <kinesis.client.version>2.2.9</kinesis.client.version>
         <!--  LATEST KPL will cause integration test failure in Linux environment, update once we find a way to address the issue -->
         <kinesis.producer.version>0.15.8</kinesis.producer.version>
         <junit4.version>4.13.2</junit4.version>
-        <junit.platform.commons.version>1.6.2</junit.platform.commons.version>
-        <junit.platform.surefire.version>1.3.2</junit.platform.surefire.version>
-        <guava.version>32.0.0-jre</guava.version>
-        <commons.lang3.version>3.8.1</commons.lang3.version>
-        <commons.cli.version>1.2</commons.cli.version>
+        <junit.platform.commons.version>1.14.5</junit.platform.commons.version>
+        <guava.version>33.8.0-jre</guava.version>
+        <commons.cli.version>1.11.0</commons.cli.version>
         <awaitility.version>3.0.0</awaitility.version>
-        <protobuf.java.version>3.25.5</protobuf.java.version>
+        <protobuf.java.version>3.25.9</protobuf.java.version>
         <localstack.utils>0.2.23</localstack.utils>
-        <aws.msk.iam.auth>2.0.3</aws.msk.iam.auth>
-        <lz4.java.version>1.10.2</lz4.java.version>
+        <aws.msk.iam.auth>2.2.0</aws.msk.iam.auth>
+        <lz4.java.version>1.17.1</lz4.java.version>
     </properties>
 
     <dependencyManagement>
@@ -154,6 +154,35 @@
                 <groupId>software.amazon.awssdk</groupId>
                 <artifactId>glue</artifactId>
                 <version>${aws.sdk.v2.version}</version>
+                <!-- Only the synchronous UrlConnectionHttpClient is used. Without these exclusions consumers inherit
+                     Netty and Apache HttpClient in the versions the SDK pins, because our pins do not reach them. -->
+                <exclusions>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>netty-nio-client</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>apache5-client</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>sts</artifactId>
+                <version>${aws.sdk.v2.version}</version>
+                <!-- Only the synchronous UrlConnectionHttpClient is used. Without these exclusions consumers inherit
+                     Netty and Apache HttpClient in the versions the SDK pins, because our pins do not reach them. -->
+                <exclusions>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>netty-nio-client</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>apache5-client</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
                 <groupId>org.apache.kafka</groupId>
@@ -211,21 +240,6 @@
             </dependency>
             <!-- Exclude commons-compress globally due to vulns -->
 
-            <dependency>
-                <groupId>org.apache.avro</groupId>
-                <artifactId>avro-maven-plugin</artifactId>
-                <version>${avro.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.avro</groupId>
-                <artifactId>avro-compiler</artifactId>
-                <version>${avro.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.apache.avro</groupId>
-                <artifactId>avro-ipc</artifactId>
-                <version>${avro.version}</version>
-            </dependency>
             <dependency>
                 <groupId>org.slf4j</groupId>
                 <artifactId>slf4j-api</artifactId>
@@ -382,11 +396,6 @@
                 <scope>test</scope>
             </dependency>
             <dependency>
-                <groupId>org.junit.platform</groupId>
-                <artifactId>junit-platform-surefire-provider</artifactId>
-                <version>${junit.platform.surefire.version}</version>
-            </dependency>
-            <dependency>
                 <groupId>junit</groupId>
                 <artifactId>junit</artifactId>
                 <version>${junit4.version}</version>
@@ -407,13 +416,38 @@
             <dependency>
                 <groupId>org.json</groupId>
                 <artifactId>json</artifactId>
-                <version>20231013</version>
+                <version>${json.version}</version>
             </dependency>
             <!-- Use secure at.yawk.lz4:lz4-java instead of vulnerable org.lz4:lz4-java -->
             <dependency>
                 <groupId>at.yawk.lz4</groupId>
                 <artifactId>lz4-java</artifactId>
                 <version>${lz4.java.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>${snappy.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.api.grpc</groupId>
+                <artifactId>proto-google-common-protos</artifactId>
+                <version>${google.common.protos.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.zookeeper</groupId>
+                <artifactId>zookeeper</artifactId>
+                <version>${zookeeper.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>commons-io</groupId>
+                <artifactId>commons-io</artifactId>
+                <version>${commons.io.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.code.findbugs</groupId>
+                <artifactId>jsr305</artifactId>
+                <version>3.0.2</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -429,17 +463,25 @@
                         <exclude>**/*IntegrationTest</exclude>
                     </excludes>
                 </configuration>
-                <version>2.22.1</version>
+                <version>3.5.6</version>
             </plugin>
 
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.11.0</version>
+                <version>3.14.1</version>
                 <configuration>
                     <source>1.8</source>
                     <target>1.8</target>
                     <encoding>${project.build.sourceEncoding}</encoding>
+                    <!-- Since JDK 23 javac no longer picks up annotation processors from the classpath. -->
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>${lombok.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
             <plugin>
@@ -500,7 +542,7 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.11</version>
+                <version>0.8.16</version>
                 <configuration>
                     <excludes>
                         <!-- Ignore exception classes -->
