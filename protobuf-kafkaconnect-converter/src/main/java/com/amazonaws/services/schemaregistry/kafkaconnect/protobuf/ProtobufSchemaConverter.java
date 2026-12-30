@@ -94,8 +94,16 @@ public class ProtobufSchemaConverter implements Converter {
         this.toConnectSchemaCache = new SynchronizedCache<>(new LRUCache<>(SCHEMAS_CACHE_SIZE_DEFAULT));
     }
 
+    /**
+     * Converts Connect data to a serialized Protobuf message. Protobuf has no top-level null, so a null value
+     * becomes a tombstone regardless of its schema.
+     */
     @Override
     public byte[] fromConnectData(String topic, Schema schema, Object value) {
+        if (value == null) {
+            return null;
+        }
+
         final Descriptors.FileDescriptor cachedProtobufSchema = fromConnectSchemaCache.get(schema);
         if (cachedProtobufSchema != null) {
             final Message message = connectDataToProtobufDataConverter.convert(cachedProtobufSchema, schema, value);
@@ -111,6 +119,10 @@ public class ProtobufSchemaConverter implements Converter {
 
     @Override
     public SchemaAndValue toConnectData(String topic, byte[] bytes) {
+        if (bytes == null) {
+            return SchemaAndValue.NULL;
+        }
+
         final Message message = (Message) deserializer.deserialize(topic, bytes);
 
         final Descriptors.Descriptor descriptor = message.getDescriptorForType();
