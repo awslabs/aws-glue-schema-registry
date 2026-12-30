@@ -6,7 +6,7 @@ repository for the latest support: [Avro SerializationSchema and Deserialization
 
 The recommended way to use the AWS Glue Schema Registry Flink Connector for Java is to consume it from Maven.
 
-**Minimum requirements** &mdash; Apache Flink versions supported **Flink 1.11+**
+**Minimum requirements** &mdash; Apache Flink versions supported **Flink 1.19+**
 
 **Working with Kinesis Data Analytics** &mdash; AWS Glue Schema Registry can be setup with [Amazon Kinesis Data 
 Analytics 
