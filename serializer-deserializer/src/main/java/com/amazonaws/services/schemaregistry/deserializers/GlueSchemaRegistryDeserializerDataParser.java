@@ -155,17 +155,14 @@ public final class GlueSchemaRegistryDeserializerDataParser {
             return plainData;
         }
 
-        //Decompress the data and return.
-        int dataStart = getSchemaRegistryHeaderLength();
-        int dataEnd = slicedBuffer.limit() - dataStart;
-        return decompressData(compressionByte, slicedBuffer, dataStart, dataEnd);
+        return decompressData(compressionByte, plainData);
     }
 
-    private byte[] decompressData(Byte compressionByte, ByteBuffer compressedData, int start, int end) {
+    private byte[] decompressData(Byte compressionByte, byte[] compressedData) {
         try {
             return compressionFactory
                     .getCompressionHandler(compressionByte)
-                    .decompress(compressedData.array(), start, end);
+                    .decompress(compressedData, 0, compressedData.length);
         } catch (IOException e) {
             throw new AWSSchemaRegistryException("Failed to decompress data", e);
         }
@@ -228,11 +225,5 @@ public final class GlueSchemaRegistryDeserializerDataParser {
         ByteBuffer slicedBuffer = byteBuffer.slice();
 
         return slicedBuffer.get();
-    }
-
-    private int getSchemaRegistryHeaderLength() {
-        return AWSSchemaRegistryConstants.HEADER_VERSION_BYTE_SIZE
-                        + AWSSchemaRegistryConstants.COMPRESSION_BYTE_SIZE
-                        + AWSSchemaRegistryConstants.SCHEMA_VERSION_ID_SIZE;
     }
 }
