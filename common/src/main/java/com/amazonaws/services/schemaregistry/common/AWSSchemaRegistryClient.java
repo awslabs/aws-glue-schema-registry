@@ -124,8 +124,28 @@ public class AWSSchemaRegistryClient {
         this(credentialsProvider, glueSchemaRegistryConfiguration, RetryPolicy.defaultRetryPolicy());
     }
 
+    /**
+     * Create Amazon Schema Registry Client that can only read schema versions and handle their metadata.
+     * Creating, registering and looking up schemas by definition needs the registry name and further settings, see
+     * {@link #AWSSchemaRegistryClient(GlueClient, GlueSchemaRegistryConfiguration)}.
+     *
+     * @param glueClient client for the Glue service
+     */
     public AWSSchemaRegistryClient(@NonNull GlueClient glueClient) {
         this.client = glueClient;
+    }
+
+    /**
+     * Create Amazon Schema Registry Client that uses the given Glue client. Settings that concern the connection,
+     * such as region, endpoint and proxy, are taken from the Glue client and ignored in the configuration.
+     *
+     * @param glueClient                      client for the Glue service
+     * @param glueSchemaRegistryConfiguration schema registry configuration elements
+     */
+    public AWSSchemaRegistryClient(@NonNull GlueClient glueClient,
+                                   @NonNull GlueSchemaRegistryConfiguration glueSchemaRegistryConfiguration) {
+        this.client = glueClient;
+        this.glueSchemaRegistryConfiguration = glueSchemaRegistryConfiguration;
     }
 
     /**
@@ -247,7 +267,7 @@ public class AWSSchemaRegistryClient {
      * @return                 GetSchemaByDefinitionRequest object
      */
     public GetSchemaByDefinitionRequest buildGetSchemaByDefinitionRequest(String schemaDefinition, String schemaName) {
-        return buildGetSchemaByDefinitionRequest(schemaDefinition, schemaName, glueSchemaRegistryConfiguration.getRegistryName());
+        return buildGetSchemaByDefinitionRequest(schemaDefinition, schemaName, requireConfiguration().getRegistryName());
     }
 
     /**
@@ -366,15 +386,16 @@ public class AWSSchemaRegistryClient {
     }
 
     private CreateSchemaRequest getCreateSchemaRequestObject(String schemaName, String dataFormat, String schemaDefinition) {
+        GlueSchemaRegistryConfiguration configuration = requireConfiguration();
         return CreateSchemaRequest
                 .builder()
                 .dataFormat(DataFormat.valueOf(dataFormat))
-                .description(glueSchemaRegistryConfiguration.getDescription())
-                .registryId(RegistryId.builder().registryName(glueSchemaRegistryConfiguration.getRegistryName()).build())
+                .description(configuration.getDescription())
+                .registryId(RegistryId.builder().registryName(configuration.getRegistryName()).build())
                 .schemaName(schemaName)
                 .schemaDefinition(schemaDefinition)
-                .compatibility(glueSchemaRegistryConfiguration.getCompatibilitySetting())
-                .tags(glueSchemaRegistryConfiguration.getTags())
+                .compatibility(configuration.getCompatibilitySetting())
+                .tags(configuration.getTags())
                 .build();
     }
 
@@ -382,8 +403,16 @@ public class AWSSchemaRegistryClient {
         return RegisterSchemaVersionRequest
                 .builder()
                 .schemaDefinition(schemaDefinition)
-                .schemaId(getSchemaIdRequestObject(schemaName, glueSchemaRegistryConfiguration.getRegistryName()))
+                .schemaId(getSchemaIdRequestObject(schemaName, requireConfiguration().getRegistryName()))
                 .build();
+    }
+
+    private GlueSchemaRegistryConfiguration requireConfiguration() {
+        if (glueSchemaRegistryConfiguration == null) {
+            throw new AWSSchemaRegistryException("This operation needs a GlueSchemaRegistryConfiguration. "
+                    + "Pass one to the constructor of AWSSchemaRegistryClient.");
+        }
+        return glueSchemaRegistryConfiguration;
     }
 
     private SchemaId getSchemaIdRequestObject(@NonNull String schemaName, @NonNull String registryName) {
