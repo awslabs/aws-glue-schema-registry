@@ -32,7 +32,6 @@ import lombok.NonNull;
 import lombok.Setter;
 import lombok.ToString;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections4.CollectionUtils;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -87,11 +86,11 @@ public class JsonDeserializer implements GlueSchemaRegistryDataFormatDeserialize
         this.objectMapper = new ObjectMapper();
         this.objectMapper.setNodeFactory(jsonNodeFactory);
         if (configs != null) {
-            if (!CollectionUtils.isEmpty(configs.getJacksonSerializationFeatures())) {
+            if (configs.getJacksonSerializationFeatures() != null) {
                 configs.getJacksonSerializationFeatures()
                         .forEach(this.objectMapper::enable);
             }
-            if (!CollectionUtils.isEmpty(configs.getJacksonDeserializationFeatures())) {
+            if (configs.getJacksonDeserializationFeatures() != null) {
                 configs.getJacksonDeserializationFeatures()
                         .forEach(this.objectMapper::enable);
             }

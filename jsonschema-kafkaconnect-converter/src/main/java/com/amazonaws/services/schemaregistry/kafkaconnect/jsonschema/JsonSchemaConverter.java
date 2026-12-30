@@ -28,8 +28,6 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.collections.CollectionUtils;
-import org.apache.commons.collections.MapUtils;
 import org.apache.kafka.common.errors.SerializationException;
 import org.apache.kafka.connect.data.Schema;
 import org.apache.kafka.connect.data.SchemaAndValue;
@@ -95,18 +93,18 @@ public class JsonSchemaConverter implements Converter {
         this.serializer.configure(configs, this.isKey);
         this.deserializer.configure(configs, this.isKey);
 
-        if (!MapUtils.isEmpty(configs)) {
+        if (configs != null) {
             List<String> serializationFeatures =
                     (List<String>) configs.get(AWSSchemaRegistryConstants.JACKSON_SERIALIZATION_FEATURES);
             List<String> deserializationFeatures =
                     (List<String>) configs.get(AWSSchemaRegistryConstants.JACKSON_DESERIALIZATION_FEATURES);
-            if (!CollectionUtils.isEmpty(serializationFeatures)) {
+            if (serializationFeatures != null) {
                 serializationFeatures.stream()
                         .map(sf -> SerializationFeature.valueOf(sf))
                         .forEach(this.objectMapper::enable);
             }
 
-            if (!CollectionUtils.isEmpty(deserializationFeatures)) {
+            if (deserializationFeatures != null) {
                 deserializationFeatures.stream()
                         .map(dsf -> DeserializationFeature.valueOf(dsf))
                         .forEach(this.objectMapper::enable);

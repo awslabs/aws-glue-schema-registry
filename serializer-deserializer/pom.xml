@@ -63,7 +63,6 @@
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>sts</artifactId>
-            <version>${aws.sdk.v2.version}</version>
         </dependency>
         <dependency>
             <groupId>${parent.groupId}</groupId>
@@ -93,6 +92,11 @@
                 <exclusion>
                     <groupId>io.github.classgraph</groupId>
                     <artifactId>classgraph</artifactId>
+                </exclusion>
+                <!-- Declared by mbknor, but only needed for Kotlin script support. -->
+                <exclusion>
+                    <groupId>org.jetbrains.kotlin</groupId>
+                    <artifactId>kotlin-scripting-compiler-embeddable</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
@@ -131,26 +135,6 @@
 	    <artifactId>kotlin-stdlib</artifactId>
 	    <version>${kotlin.version}</version>
 	</dependency>
-	<dependency>
-	    <groupId>org.jetbrains.kotlin</groupId>
-	    <artifactId>kotlin-stdlib-jdk8</artifactId>
-	    <version>${kotlin.version}</version>
-    	</dependency>
-	<dependency>
-	    <groupId>org.jetbrains.kotlin</groupId>
-	    <artifactId>kotlin-reflect</artifactId>
-	    <version>${kotlin.version}</version>
-	</dependency>
-	<dependency>
-	    <groupId>org.jetbrains.kotlin</groupId>
-	    <artifactId>kotlin-scripting-compiler-impl-embeddable</artifactId>
-	    <version>${kotlin.version}</version>
-    	</dependency>
-	<dependency>
-	    <groupId>org.jetbrains.kotlin</groupId>
-	    <artifactId>kotlin-scripting-compiler-embeddable</artifactId>
-	    <version>${kotlin.version}</version>
-	</dependency>
         <dependency>
             <groupId>com.squareup.okio</groupId>
             <artifactId>okio</artifactId>
@@ -163,36 +147,31 @@
         </dependency>
 	<dependency>
             <groupId>com.squareup.wire</groupId>
-            <artifactId>wire-schema</artifactId>
+            <!-- wire-schema itself is only Gradle metadata; Maven needs the JVM variant. -->
+            <artifactId>wire-schema-jvm</artifactId>
             <version>${square-wireschema.version}</version>
         </dependency>
 
+        <!-- Declared directly so consumers get the patched versions instead of those kafka-clients and everit pin. -->
         <dependency>
-            <groupId>com.squareup.wire</groupId>
-            <artifactId>wire-compiler</artifactId>
-            <version>${square-wireschema.version}</version>
-            <!-- Excluding as the latest version is not present and this is not required -->
-            <exclusions>
-                <exclusion>
-                    <groupId>com.squareup.wire</groupId>
-                    <artifactId>wire-grpc-client</artifactId>
-                </exclusion>
-                <exclusion>
-                    <groupId>com.charleskorn.kaml</groupId>
-                    <artifactId>kaml</artifactId>
-                </exclusion>
-            </exclusions>
+            <groupId>org.xerial.snappy</groupId>
+            <artifactId>snappy-java</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.json</groupId>
+            <artifactId>json</artifactId>
         </dependency>
         <!-- https://mvnrepository.com/artifact/com.google.api.grpc/proto-google-common-protos -->
         <dependency>
             <groupId>com.google.api.grpc</groupId>
             <artifactId>proto-google-common-protos</artifactId>
-            <version>2.7.4</version>
         </dependency>
+        <!-- Annotations only; used to arrive by accident through older Guava versions. -->
         <dependency>
-            <groupId>com.google.jimfs</groupId>
-            <artifactId>jimfs</artifactId>
-            <version>1.1</version>
+            <groupId>com.google.code.findbugs</groupId>
+            <artifactId>jsr305</artifactId>
+            <scope>provided</scope>
         </dependency>
         <!-- Used for Proto assertions in tests -->
         <dependency>
@@ -231,12 +210,6 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
             <scope>test</scope>
-        </dependency>
-        <!-- Temporarily adding dependency on a transitive dependency to fix security bug in underlying library. Remove when dependency is upgraded. -->
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-collections4</artifactId>
-            <version>4.4</version>
         </dependency>
     </dependencies>
     <build>
