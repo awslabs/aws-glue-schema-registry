@@ -71,9 +71,10 @@ import java.util.UUID;
 public class AWSSchemaRegistryClient {
 
     private static final int MAX_ATTEMPTS = 10;
-    private static final long MAX_WAIT_INTERVAL = 3000;
+    private static final long POLL_INTERVAL_MILLIS = 3000;
 
     private final GlueClient client;
+    private long pollIntervalMillis = POLL_INTERVAL_MILLIS;
     private GlueSchemaRegistryConfiguration glueSchemaRegistryConfiguration;
 
     /**
@@ -110,6 +111,12 @@ public class AWSSchemaRegistryClient {
             }
         }
         this.client = glueClientBuilder.build();
+    }
+
+    @VisibleForTesting
+    AWSSchemaRegistryClient(GlueClient glueClient, long pollIntervalMillis) {
+        this(glueClient);
+        this.pollIntervalMillis = pollIntervalMillis;
     }
 
     /**
@@ -413,9 +420,8 @@ public class AWSSchemaRegistryClient {
         try {
             int retries = 0;
 
-            Thread.sleep(MAX_WAIT_INTERVAL);
-
             do {
+                Thread.sleep(pollIntervalMillis);
                 response = client.getSchemaVersion(getSchemaVersionRequest);
 
                 if (AWSSchemaRegistryConstants.SchemaVersionStatus.AVAILABLE.toString()
@@ -437,6 +443,11 @@ public class AWSSchemaRegistryClient {
                                                                    + "schemaVersionId = %s",
                                                                    getSchemaVersionRequest.schemaVersionId()));
             }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new AWSSchemaRegistryException(
+                    String.format("Interrupted while waiting for the schema evolution check for schemaVersionId = %s",
+                                  getSchemaVersionRequest.schemaVersionId()), ex);
         } catch (Exception ex) {
             String message =
                     String.format("Exception occurred, while performing schema evolution check for schemaVersionId = "
