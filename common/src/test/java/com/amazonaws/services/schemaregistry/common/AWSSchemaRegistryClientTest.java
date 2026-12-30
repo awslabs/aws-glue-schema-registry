@@ -59,9 +59,12 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -757,6 +760,75 @@ public class AWSSchemaRegistryClientTest {
                     getSchemaVersionRequest.schemaVersionId());
             assertEquals(expectedExceptionMessage, e.getCause().getMessage());
         }
+    }
+
+    @Test
+    public void testRegisterSchemaVersion_pendingSchema_waitsBeforeEachPoll() throws ReflectiveOperationException {
+        long pollIntervalMillis = 100;
+        long timerToleranceMillis = 20;
+        List<Long> pollTimes = new ArrayList<>();
+        mockPendingRegistration();
+        when(mockGlueClient.getSchemaVersion(any(GetSchemaVersionRequest.class))).thenAnswer(invocation -> {
+            pollTimes.add(System.nanoTime());
+            return schemaVersionWithStatus(pollTimes.size() < 3 ? "PENDING" : "AVAILABLE");
+        });
+        AWSSchemaRegistryClient client = clientWithPollInterval(pollIntervalMillis);
+        long start = System.nanoTime();
+
+        client.registerSchemaVersion(userSchemaDefinition, "User-Topic", DataFormat.AVRO.name());
+
+        assertEquals(3, pollTimes.size());
+        long previous = start;
+        for (long pollTime : pollTimes) {
+            long pauseMillis = TimeUnit.NANOSECONDS.toMillis(pollTime - previous);
+            assertTrue(pauseMillis >= pollIntervalMillis - timerToleranceMillis, "Pause was only " + pauseMillis + " ms");
+            previous = pollTime;
+        }
+    }
+
+    @Test
+    public void testRegisterSchemaVersion_schemaStaysPending_givesUpAfterTenPolls() throws ReflectiveOperationException {
+        mockPendingRegistration();
+        when(mockGlueClient.getSchemaVersion(any(GetSchemaVersionRequest.class)))
+                .thenReturn(schemaVersionWithStatus("PENDING"));
+        AWSSchemaRegistryClient client = clientWithPollInterval(1);
+
+        assertThrows(AWSSchemaRegistryException.class,
+                () -> client.registerSchemaVersion(userSchemaDefinition, "User-Topic", DataFormat.AVRO.name()));
+
+        verify(mockGlueClient, times(10)).getSchemaVersion(any(GetSchemaVersionRequest.class));
+    }
+
+    @Test
+    public void testRegisterSchemaVersion_interruptedWhileWaiting_keepsInterruptFlag() throws ReflectiveOperationException {
+        mockPendingRegistration();
+        AWSSchemaRegistryClient client = clientWithPollInterval(Long.MAX_VALUE);
+
+        Thread.currentThread().interrupt();
+        assertThrows(AWSSchemaRegistryException.class,
+                () -> client.registerSchemaVersion(userSchemaDefinition, "User-Topic", DataFormat.AVRO.name()));
+
+        assertTrue(Thread.interrupted());
+    }
+
+    private void mockPendingRegistration() {
+        when(mockGlueClient.registerSchemaVersion(any(RegisterSchemaVersionRequest.class)))
+                .thenReturn(RegisterSchemaVersionResponse.builder()
+                        .schemaVersionId(SCHEMA_ID_FOR_TESTING.toString())
+                        .status("PENDING")
+                        .build());
+    }
+
+    private GetSchemaVersionResponse schemaVersionWithStatus(String status) {
+        return GetSchemaVersionResponse.builder()
+                .schemaVersionId(SCHEMA_ID_FOR_TESTING.toString())
+                .status(status)
+                .build();
+    }
+
+    private AWSSchemaRegistryClient clientWithPollInterval(long pollIntervalMillis) throws ReflectiveOperationException {
+        return configureAWSSchemaRegistryClientWithSerdeConfig(
+                new AWSSchemaRegistryClient(mockGlueClient, pollIntervalMillis), glueSchemaRegistryConfiguration);
     }
 
     @Test
