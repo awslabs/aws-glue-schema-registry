@@ -14,6 +14,7 @@
  */
 package com.amazonaws.services.schemaregistry.deserializers;
 
+import com.amazonaws.services.schemaregistry.common.GlueSchemaRegistryDefaultCompression;
 import com.amazonaws.services.schemaregistry.exception.GlueSchemaRegistryIncompatibleDataException;
 import com.amazonaws.services.schemaregistry.utils.AWSSchemaRegistryConstants;
 import com.google.common.collect.ImmutableSet;
@@ -23,18 +24,23 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.platform.commons.util.ReflectionUtils;
 
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class GlueSchemaRegistryDeserializerDataParserTest {
+    private static final byte[] PAYLOAD = "some payload, some payload".getBytes(StandardCharsets.UTF_8);
+
     /**
      * Helper method to construct a serialized message from the supplied byte parameters with UUID.
      *
@@ -140,6 +146,37 @@ public class GlueSchemaRegistryDeserializerDataParserTest {
                 AWSSchemaRegistryConstants.COMPRESSION_BYTE, UUID.randomUUID());
         assertTrue(GlueSchemaRegistryDeserializerDataParser.getInstance().isDataCompatible(ByteBuffer.wrap(serializedData),
                                                                                            errorBuilder));
+    }
+
+    @ParameterizedTest
+    @MethodSource("testCompressedBuffersProvider")
+    public void test_GetPlainData_DecompressesAnyKindOfBuffer(ByteBuffer compressedMessage) {
+        byte[] plainData = GlueSchemaRegistryDeserializerDataParser.getInstance().getPlainData(compressedMessage);
+
+        assertArrayEquals(PAYLOAD, plainData);
+    }
+
+    private static Stream<Arguments> testCompressedBuffersProvider() throws IOException {
+        byte[] message = constructCompressedMessage();
+
+        ByteBuffer offsetSlice = ByteBuffer.allocate(message.length + 7);
+        offsetSlice.position(7);
+        offsetSlice = offsetSlice.slice();
+        offsetSlice.put(message);
+
+        ByteBuffer direct = ByteBuffer.allocateDirect(message.length);
+        direct.put(message);
+
+        return Stream.of(ByteBuffer.wrap(message), ByteBuffer.wrap(message).asReadOnlyBuffer(), offsetSlice, direct)
+            .map(Arguments::of);
+    }
+
+    private static byte[] constructCompressedMessage() throws IOException {
+        byte[] header = constructSerializedData(AWSSchemaRegistryConstants.HEADER_VERSION_BYTE,
+            AWSSchemaRegistryConstants.COMPRESSION_BYTE, UUID.randomUUID());
+        byte[] compressedPayload = new GlueSchemaRegistryDefaultCompression().compress(PAYLOAD);
+
+        return ByteBuffer.allocate(header.length + compressedPayload.length).put(header).put(compressedPayload).array();
     }
 
     private static Stream<Arguments> testAWSDeserializeDataParserMethods() {
