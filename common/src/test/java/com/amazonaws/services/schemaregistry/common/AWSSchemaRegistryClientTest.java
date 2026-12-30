@@ -145,7 +145,7 @@ public class AWSSchemaRegistryClientTest {
     @Test
     public void testConstructor_nullCredentials_throwsException() {
         glueSchemaRegistryConfiguration = new GlueSchemaRegistryConfiguration(configs);
-        Assertions.assertThrows(IllegalArgumentException.class , () -> new AWSSchemaRegistryClient(null,
+        Assertions.assertThrows(IllegalArgumentException.class , () -> new AWSSchemaRegistryClient((AwsCredentialsProvider) null,
             glueSchemaRegistryConfiguration));
     }
 
@@ -800,6 +800,33 @@ public class AWSSchemaRegistryClientTest {
 
         String expectedMsg = String.format("Query schema tags:: Call failed while querying tags for schema = %s", testSchemaName);
         assertEquals(expectedMsg, awsSchemaRegistryException.getMessage());
+    }
+
+    @Test
+    public void testRegisterSchemaVersion_glueClientWithConfiguration_usesConfiguredRegistry() {
+        RegisterSchemaVersionRequest expectedRequest = RegisterSchemaVersionRequest.builder()
+                .schemaDefinition(userSchemaDefinition)
+                .schemaId(SchemaId.builder().schemaName("User-Topic").registryName("User-Topic").build())
+                .build();
+        when(mockGlueClient.registerSchemaVersion(expectedRequest)).thenReturn(RegisterSchemaVersionResponse.builder()
+                .schemaVersionId(SCHEMA_ID_FOR_TESTING.toString())
+                .status(AWSSchemaRegistryConstants.SchemaVersionStatus.AVAILABLE.toString())
+                .build());
+        AWSSchemaRegistryClient client = new AWSSchemaRegistryClient(mockGlueClient, glueSchemaRegistryConfiguration);
+
+        GetSchemaVersionResponse response =
+                client.registerSchemaVersion(userSchemaDefinition, "User-Topic", DataFormat.AVRO.name());
+
+        assertEquals(SCHEMA_ID_FOR_TESTING.toString(), response.schemaVersionId());
+    }
+
+    @Test
+    public void testRegisterSchemaVersion_glueClientWithoutConfiguration_explainsWhatIsMissing() {
+        AWSSchemaRegistryException exception = assertThrows(AWSSchemaRegistryException.class,
+                () -> awsSchemaRegistryClient.registerSchemaVersion(userSchemaDefinition, "User-Topic", DataFormat.AVRO.name()));
+
+        assertEquals(AWSSchemaRegistryException.class, exception.getCause().getClass());
+        assertTrue(exception.getCause().getMessage().contains("GlueSchemaRegistryConfiguration"));
     }
 
     private Map<String, String> getMetadata() {
